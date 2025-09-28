@@ -79,16 +79,23 @@ def _format_duration(seconds):
     if seconds is None:
         return '未知時間'
 
-    total_seconds = max(int(seconds), 0)
-    hours, remainder = divmod(total_seconds, 3600)
-    minutes, secs = divmod(remainder, 60)
+    total_seconds = max(float(seconds), 0.0)
+    hours = int(total_seconds // 3600)
+    minutes = int((total_seconds % 3600) // 60)
+    secs = total_seconds - hours * 3600 - minutes * 60
 
     parts = []
     if hours:
         parts.append(f"{hours} 小時")
     if minutes or hours:
         parts.append(f"{minutes} 分")
-    parts.append(f"{secs} 秒")
+
+    if abs(secs - round(secs)) < 1e-9:
+        secs_str = f"{int(round(secs))} 秒"
+    else:
+        secs_str = f"{secs:.2f} 秒"
+
+    parts.append(secs_str)
 
     return ' '.join(parts)
 
@@ -101,7 +108,7 @@ def _sleep_until(deadline):
         time.sleep(min(remaining, 1.0))
 
 
-def translate_text(text):
+def translate_text(text, context=None):
     global _last_call_time
     delay = max(CALL_DELAY_SECONDS, 0.0)
 
@@ -132,6 +139,8 @@ def translate_text(text):
             wait_str = _format_duration(retry_after)
             print(f"Rate limit 達上限，預計 {resume_str} 後可重試 (等待 {wait_str})")
             _sleep_until(resume_time)
+            if context:
+                print(f"恢復翻譯: {context}")
 
 
 def process_file(filepath, src_folder, out_folder):
@@ -151,11 +160,11 @@ def process_file(filepath, src_folder, out_folder):
         content = f.read()
     print(f"開始翻譯: {out_rel_path}")
     start_time = time.perf_counter()
-    translated = translate_text(content)
+    translated = translate_text(content, context=out_rel_path)
     duration = time.perf_counter() - start_time
     with open(out_path, 'w', encoding='utf-8') as f:
         f.write(translated)
-    print(f"完成翻譯: {out_rel_path} (耗時 {duration:.2f} 秒)")
+    print(f"完成翻譯: {out_rel_path} (耗時 {_format_duration(duration)})")
 
 
 def main():
